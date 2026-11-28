@@ -1,6 +1,7 @@
 using GradeBook.Domain;
 
 namespace GradeBook.App;
+internal record GradeRow(Guid Id, string? Student, string? Subject, int Value, string Date, string Comment);
 
 /// <summary>Placeholder main window: shows that the database and layers are connected.</summary>
 public class MainForm : Form
@@ -8,15 +9,18 @@ public class MainForm : Form
     private readonly IUserRepository _users;
     private readonly IGradeRepository _grades;
     private readonly User _user;
+    private readonly ISubjectRepository _subjects;
     private readonly DataGridView _usersGrid = NewGrid();
     private readonly DataGridView _gradesGrid = NewGrid();
+    private List<Grade> _gradeList = new();
     public bool LogoutRequested { get; private set; }
 
-    public MainForm(User user, IUserRepository users, IGradeRepository grades)
+    public MainForm(User user, IUserRepository users, IGradeRepository grades, ISubjectRepository subjects)
     {
         _user = user;
         _users = users;
         _grades = grades;
+        _subjects = subjects;
 
         Text = $"Gradebook - {user.FullName}({user.Role})";
         Size = new Size(800, 450);
@@ -33,9 +37,13 @@ public class MainForm : Form
 
         var top = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(6) };
         top.Controls.Add(new Label { Text = $"{user.FullName} ({user.Role})", AutoSize = true, Margin = new Padding(0, 6, 12, 0) });
-        var logout = new Button { Text = "Log out", AutoSize = true };
-        logout.Click += (_, _) => { LogoutRequested = true; Close(); };
-        top.Controls.Add(logout);
+        if (user.CanEditGrades)
+        {
+            top.Controls.Add(Btn("Add", () => Safe(AddAsync)));
+            top.Controls.Add(Btn("Edit", () => Safe(EditAsync)));   
+            top.Controls.Add(Btn("Delete", () => Safe(DeleteAsync)));
+        }
+        top.Controls.Add(Btn("Logout", () => {LogoutRequested = true; Close(); }));  
         Controls.Add(top);
 
         Load += async (_, _) => await LoadDataAsync();
@@ -44,8 +52,28 @@ public class MainForm : Form
     private static DataGridView NewGrid() => new()
     {
         Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false,
+        MultiSelect = false,
+        SelectionMode = DataGridViewSelectionMode.FullRowSelect,
         AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
     };
+
+    private static Button Btn(string text, Action OnClick)
+    {
+        var b = new Button { Text = text, AutoSize = true };
+        b.Click += (_, _) => OnClick();
+        return b;
+    }
+
+    private async void Safe(Func<Task> action)
+    {
+        try { await action(); }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.InnerException?.Message ?? ex.Message, "Error");
+        }
+    }
+
+
 
     private async Task LoadDataAsync()
     {
@@ -57,14 +85,59 @@ public class MainForm : Form
             var grades = await _grades.GetAllAsync();
             if (_user.Role == Role.Student) grades = grades.Where(g => g.StudentId == _user.Id).ToList();
             if (_user.Role == Role.Teacher) grades = grades.Where(g => g.TeacherId == _user.Id).ToList();
-            _gradesGrid.DataSource = grades.Select(g => new
-            {
-                Student = g.Student?.FullName, Subject = g.Subject?.Name, g.Value, Date = g.Date.ToShortDateString()
-            }).ToList();
+            _gradeList = grades.ToList();
+            _gradesGrid.DataSource = _gradeList
+                .Select(g => new GradeRow(g.Id, g.Student?.FullName, g.Subject?.Name, g.Value, g.Date.ToShortDateString(), g.Comment))
+                .ToList();
+            if (_gradesGrid.Columns["Id"] is { } idColumn) idColumn.Visible = false;
         }
         catch (Exception ex)
         {
             MessageBox.Show(this, ex.InnerException?.Message ?? ex.Message, "Error");
         }
+    }
+
+    private Grade? SelectedGrade
+    {
+        get
+        {
+            var row = _gradesGrid.CurrentRow?.DataBoundItem as GradeRow;
+            return row is null ? null : _gradeList.FirstOrDefault(g => g.Id == row.Id);
+        }
+    }
+
+    private bool CanModify(Grade g) => _user.Role == Role.Admin || g.TeacherId == _user.Id;
+
+    private async Task AddAsync()
+    {
+        using var f = new GradeEditForm(_users, _subjects, null);
+        if (f.ShowDialog(this) != DialogResult.OK || f.Result is null) return;
+
+        f.Result.TeacherId = _user.Id;
+        await _grades.AddAsync(f.Result);
+        await LoadDataAsync();
+    }
+
+    private async Task EditAsync()
+    {
+        var grade = SelectedGrade;
+        if (grade is null) return;
+        if (!CanModify(grade)) { MessageBox.Show(this, "You cannot edit this grade.", "Grade"); return; }
+
+        using var f = new GradeEditForm(_users, _subjects, grade);
+        if (f.ShowDialog(this) != DialogResult.OK || f.Result is null) return;
+        await _grades.UpdateAsync(f.Result);
+        await LoadDataAsync();
+    }
+
+    private async Task DeleteAsync()
+    {
+        var grade = SelectedGrade;
+        if (grade is null) return;
+        if (!CanModify(grade)) { MessageBox.Show(this, "You cannot delete this grade.", "Grade"); return; }
+        if (MessageBox.Show(this, "Are you sure you want to delete this grade?", "Delete", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+        
+        await _grades.DeleteAsync(grade);
+        await LoadDataAsync();
     }
 }

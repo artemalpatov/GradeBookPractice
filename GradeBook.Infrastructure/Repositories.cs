@@ -28,6 +28,12 @@ public class SqlUserRepository : IUserRepository
         return await db.Users.FirstOrDefaultAsync(u => u.Email == e);
     }
 
+    public async Task<IReadOnlyList<Student>> GetStudentsAsync()
+    {
+        await using var db = _f.CreateDbContext();
+        return await db.Users.OfType<Student>().OrderBy(s => s.FullName).ToListAsync();
+    }
+
     public async Task<bool> AnyAsync()
     {
         await using var db = _f.CreateDbContext();
@@ -64,6 +70,23 @@ public class SqlGradeRepository : IGradeRepository
         await using var db = _f.CreateDbContext();
         db.Grades.Add(grade);
         await db.SaveChangesAsync();
+    }
+
+    public async Task UpdateAsync(Grade grade)
+    {
+        await using var db = _f.CreateDbContext();
+        var existing = await db.Grades.FirstOrDefaultAsync(g => g.Id == grade.Id);
+        if (existing is null) return;
+        existing.Value = grade.Value;
+        existing.Date = grade.Date;
+        existing.Comment = grade.Comment;
+        await db.SaveChangesAsync();
+    }
+
+    public async Task DeleteAsync(Grade grade)
+    {
+        await using var db = _f.CreateDbContext();
+        await db.Grades.Where(g => g.Id == grade.Id).ExecuteDeleteAsync();
     }
 
     public async Task<IReadOnlyList<Grade>> GetAllAsync()

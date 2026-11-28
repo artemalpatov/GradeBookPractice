@@ -11,10 +11,11 @@ public abstract class User
     public string PasswordHash { get; set; } = "";   // TODO: real hashing when login is added
     public abstract Role Role { get; }
     public override string ToString() => FullName;
+    public virtual bool CanEditGrades => false;
 }
 
-public class Admin : User { public override Role Role => Role.Admin; }
-public class Teacher : User { public override Role Role => Role.Teacher; }
+public class Admin : User { public override Role Role => Role.Admin; public override bool CanEditGrades => true; }
+public class Teacher : User { public override Role Role => Role.Teacher; public override bool CanEditGrades => true; }
 public class Student : User
 {
     public string? ClassName { get; set; }

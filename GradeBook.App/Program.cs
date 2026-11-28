@@ -33,7 +33,7 @@ internal static class Program
                 if (login.ShowDialog() != DialogResult.OK) break;
                 user = login.LoggedIn;
             }
-            using var main = new MainForm(user!, users, grades);
+            using var main = new MainForm(user!, users, grades, subjects);
             Application.Run(main);
 
             if (!main.LogoutRequested) return;
