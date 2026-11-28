@@ -20,7 +20,26 @@ internal static class Program
 
         Seed(users, subjects, grades).GetAwaiter().GetResult();
 
-        Application.Run(new MainForm(users, grades));
+        User? user = null;
+
+        var savedEmail = SessionManager.GetSavedEmail();
+        if(!string.IsNullOrEmpty(savedEmail)) user = users.GetByEmailAsync(savedEmail).GetAwaiter().GetResult();
+
+        while (true)
+        {
+            if (user is null)
+            {
+                using var login = new LoginForm(users);
+                if (login.ShowDialog() != DialogResult.OK) break;
+                user = login.LoggedIn;
+            }
+            using var main = new MainForm(user!, users, grades);
+            Application.Run(main);
+
+            if (!main.LogoutRequested) return;
+            SessionManager.Clear();
+            user = null;
+        }
     }
 
     // Demo data on first run
@@ -28,11 +47,11 @@ internal static class Program
     {
         if (await users.AnyAsync()) return;
 
-        var teacher = new Teacher { FullName = "Ihor", Email = "teacher@school.lt" };
-        var student = new Student { FullName = "Artem", Email = "student@school.lt", ClassName = "11A" };
+        var teacher = new Teacher { FullName = "Ihor", Email = "teacher@school.lt", PasswordHash = PasswordHasher.Hash("teacher123") };
+        var student = new Student { FullName = "Artem", Email = "student@school.lt", ClassName = "11A", PasswordHash = PasswordHasher.Hash("student123") };
         var math = new Subject { Name = "Math" };
 
-        await users.AddAsync(new Admin { FullName = "System Admin", Email = "admin@school.lt" });
+        await users.AddAsync(new Admin { FullName = "System Admin", Email = "admin@school.lt", PasswordHash = PasswordHasher.Hash("admin123") });
         await users.AddAsync(teacher);
         await users.AddAsync(student);
         await subjects.AddAsync(math);

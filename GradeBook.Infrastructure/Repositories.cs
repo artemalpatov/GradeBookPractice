@@ -21,6 +21,13 @@ public class SqlUserRepository : IUserRepository
         return await db.Users.OrderBy(u => u.FullName).ToListAsync();
     }
 
+    public async Task<User?> GetByEmailAsync(string email)
+    {
+        var e = email.Trim().ToLowerInvariant();
+        await using var db = _f.CreateDbContext();
+        return await db.Users.FirstOrDefaultAsync(u => u.Email == e);
+    }
+
     public async Task<bool> AnyAsync()
     {
         await using var db = _f.CreateDbContext();

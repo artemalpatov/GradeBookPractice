@@ -4,6 +4,7 @@ public interface IUserRepository
 {
     Task AddAsync(User user);
     Task<IReadOnlyList<User>> GetAllAsync();
+    Task<User?> GetByEmailAsync(string email);
     Task<bool> AnyAsync();
 }
 

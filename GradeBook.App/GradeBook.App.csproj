@@ -10,4 +10,7 @@
     <ProjectReference Include="..\GradeBook.Domain\GradeBook.Domain.csproj" />
     <ProjectReference Include="..\GradeBook.Infrastructure\GradeBook.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Update="LoginForm.cs" />
+  </ItemGroup>
 </Project>

@@ -7,15 +7,18 @@ public class MainForm : Form
 {
     private readonly IUserRepository _users;
     private readonly IGradeRepository _grades;
+    private readonly User _user;
     private readonly DataGridView _usersGrid = NewGrid();
     private readonly DataGridView _gradesGrid = NewGrid();
+    public bool LogoutRequested { get; private set; }
 
-    public MainForm(IUserRepository users, IGradeRepository grades)
+    public MainForm(User user, IUserRepository users, IGradeRepository grades)
     {
+        _user = user;
         _users = users;
         _grades = grades;
 
-        Text = "Electronic Gradebook";
+        Text = $"Gradebook - {user.FullName}({user.Role})";
         Size = new Size(800, 450);
         StartPosition = FormStartPosition.CenterScreen;
 
@@ -24,9 +27,16 @@ public class MainForm : Form
         var gradesTab = new TabPage("Grades");
         usersTab.Controls.Add(_usersGrid);
         gradesTab.Controls.Add(_gradesGrid);
-        tabs.TabPages.Add(usersTab);
+        if (user.Role == Role.Admin) tabs.TabPages.Add(usersTab);
         tabs.TabPages.Add(gradesTab);
         Controls.Add(tabs);
+
+        var top = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(6) };
+        top.Controls.Add(new Label { Text = $"{user.FullName} ({user.Role})", AutoSize = true, Margin = new Padding(0, 6, 12, 0) });
+        var logout = new Button { Text = "Log out", AutoSize = true };
+        logout.Click += (_, _) => { LogoutRequested = true; Close(); };
+        top.Controls.Add(logout);
+        Controls.Add(top);
 
         Load += async (_, _) => await LoadDataAsync();
     }
@@ -45,6 +55,8 @@ public class MainForm : Form
             _usersGrid.DataSource = users.Select(u => new { u.FullName, u.Email, Role = u.Role.ToString() }).ToList();
 
             var grades = await _grades.GetAllAsync();
+            if (_user.Role == Role.Student) grades = grades.Where(g => g.StudentId == _user.Id).ToList();
+            if (_user.Role == Role.Teacher) grades = grades.Where(g => g.TeacherId == _user.Id).ToList();
             _gradesGrid.DataSource = grades.Select(g => new
             {
                 Student = g.Student?.FullName, Subject = g.Subject?.Name, g.Value, Date = g.Date.ToShortDateString()
