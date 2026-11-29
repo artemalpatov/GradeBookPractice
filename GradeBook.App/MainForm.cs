@@ -53,12 +53,16 @@ public class MainForm : Form
             Safe(LoadDataAsync);
         };
 
+        if (user.Role == Role.Admin)
+            top.Controls.Add(Btn("New user", () => Safe(NewUserAsync)));
+
         if (user.CanEditGrades)
         {
             top.Controls.Add(Btn("Add", () => Safe(AddAsync)));
             top.Controls.Add(Btn("Edit", () => Safe(EditAsync)));   
             top.Controls.Add(Btn("Delete", () => Safe(DeleteAsync)));
         }
+        top.Controls.Add(Btn("Report", OpenReport));
         top.Controls.Add(Btn("Logout", () => {LogoutRequested = true; Close(); }));  
         Controls.Add(top);
 
@@ -93,7 +97,26 @@ public class MainForm : Form
         }
     }
 
+    private async Task NewUserAsync()
+    {
+        using var f = new UserEditForm(_users);
+        if (f.ShowDialog(this) != DialogResult.OK || f.Result is null) return;
 
+        await _users.AddAsync(f.Result);
+        await LoadDataAsync();
+    }
+
+    private void OpenReport()
+    {
+        if (_gradeList.Count == 0)
+        {
+            MessageBox.Show(this, "No grades to report.", "Report");
+            return;
+        }
+
+        using var f = new ReportForm(ReportBuilder.AvarageBySubject(_gradeList));
+        f.ShowDialog(this);
+    }
 
     private async Task LoadDataAsync()
     {
@@ -183,4 +206,5 @@ public class MainForm : Form
         await _grades.DeleteAsync(grade);
         await LoadDataAsync();
     }
+
 }

@@ -53,6 +53,7 @@ internal static class Program
         var student2 = new Student { FullName = "Nikita", Email = "nikita@school.lt", ClassName = "11A", PasswordHash = PasswordHasher.Hash("student123") };
         var math = new Subject { Name = "Math" };
         var physics = new Subject { Name = "Physics" };
+        var chemistry = new Subject { Name = "Chemistry" };
 
         await users.AddAsync(new Admin { FullName = "System Admin", Email = "admin@school.lt", PasswordHash = PasswordHasher.Hash("admin123") });
         await users.AddAsync(teacher);
