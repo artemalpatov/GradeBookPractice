@@ -12,6 +12,8 @@ public class MainForm : Form
     private readonly ISubjectRepository _subjects;
     private readonly DataGridView _usersGrid = NewGrid();
     private readonly DataGridView _gradesGrid = NewGrid();
+    private readonly TextBox _search = new() { PlaceholderText = "Search by student", Width = 160 };
+    private readonly ComboBox _subjectFilter = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150 };
     private List<Grade> _gradeList = new();
     public bool LogoutRequested { get; private set; }
 
@@ -37,6 +39,20 @@ public class MainForm : Form
 
         var top = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(6) };
         top.Controls.Add(new Label { Text = $"{user.FullName} ({user.Role})", AutoSize = true, Margin = new Padding(0, 6, 12, 0) });
+
+        if (user.Role != Role.Student) 
+            top.Controls.Add(_search);
+        top.Controls.Add(_subjectFilter);
+        top.Controls.Add(Btn("Search", async () => Safe(LoadDataAsync)));
+        top.Controls.Add(Btn("Reset", async () => Safe(ResetFilterAsync)));
+
+        _search.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode != Keys.Enter) return;
+            e.SuppressKeyPress = true;
+            Safe(LoadDataAsync);
+        };
+
         if (user.CanEditGrades)
         {
             top.Controls.Add(Btn("Add", () => Safe(AddAsync)));
@@ -46,7 +62,11 @@ public class MainForm : Form
         top.Controls.Add(Btn("Logout", () => {LogoutRequested = true; Close(); }));  
         Controls.Add(top);
 
-        Load += async (_, _) => await LoadDataAsync();
+        Load += (_, _) => Safe(async () =>
+        {
+            await LoadSubjectsAsync();
+            await LoadDataAsync();
+        });
     }
 
     private static DataGridView NewGrid() => new()
@@ -85,7 +105,15 @@ public class MainForm : Form
             var grades = await _grades.GetAllAsync();
             if (_user.Role == Role.Student) grades = grades.Where(g => g.StudentId == _user.Id).ToList();
             if (_user.Role == Role.Teacher) grades = grades.Where(g => g.TeacherId == _user.Id).ToList();
+
+            var name = _search.Text.Trim();
+            if (name.Length > 0)
+                grades = grades.Where(g => g.Student != null && g.Student.FullName.Contains(name, StringComparison.OrdinalIgnoreCase)).ToList();
+
+            if (_subjectFilter.SelectedItem is Subject sb) grades = grades.Where(g => g.SubjectId == sb.Id).ToList();
+
             _gradeList = grades.ToList();
+
             _gradesGrid.DataSource = _gradeList
                 .Select(g => new GradeRow(g.Id, g.Student?.FullName, g.Subject?.Name, g.Value, g.Date.ToShortDateString(), g.Comment))
                 .ToList();
@@ -95,6 +123,21 @@ public class MainForm : Form
         {
             MessageBox.Show(this, ex.InnerException?.Message ?? ex.Message, "Error");
         }
+    }
+
+    private async Task LoadSubjectsAsync()
+    {
+        _subjectFilter.Items.Clear();
+        _subjectFilter.Items.Add("All Subjects");
+        _subjectFilter.Items.AddRange((await _subjects.GetAllAsync()).Cast<object>().ToArray());
+        _subjectFilter.SelectedIndex = 0;
+    }
+
+    private async Task ResetFilterAsync()
+    {
+        _search.Clear();
+        _subjectFilter.SelectedIndex = 0;
+        await LoadDataAsync();
     }
 
     private Grade? SelectedGrade

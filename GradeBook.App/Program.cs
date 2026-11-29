@@ -47,14 +47,23 @@ internal static class Program
     {
         if (await users.AnyAsync()) return;
 
-        var teacher = new Teacher { FullName = "Ihor", Email = "teacher@school.lt", PasswordHash = PasswordHasher.Hash("teacher123") };
-        var student = new Student { FullName = "Artem", Email = "student@school.lt", ClassName = "11A", PasswordHash = PasswordHasher.Hash("student123") };
+        var teacher = new Teacher { FullName = "Math Teacher", Email = "teacher@school.lt", PasswordHash = PasswordHasher.Hash("teacher123") };
+        var teacher2 = new Teacher { FullName = "Physics Teacher", Email = "physics@school.lt", PasswordHash = PasswordHasher.Hash("teacher123")};
+        var student = new Student { FullName = "Artem", Email = "artem@school.lt", ClassName = "11A", PasswordHash = PasswordHasher.Hash("student123") };
+        var student2 = new Student { FullName = "Nikita", Email = "nikita@school.lt", ClassName = "11A", PasswordHash = PasswordHasher.Hash("student123") };
         var math = new Subject { Name = "Math" };
+        var physics = new Subject { Name = "Physics" };
 
         await users.AddAsync(new Admin { FullName = "System Admin", Email = "admin@school.lt", PasswordHash = PasswordHasher.Hash("admin123") });
         await users.AddAsync(teacher);
+        await users.AddAsync(teacher2);
         await users.AddAsync(student);
+        await users.AddAsync(student2);
         await subjects.AddAsync(math);
+        await subjects.AddAsync(physics);
         await grades.AddAsync(new Grade { StudentId = student.Id, SubjectId = math.Id, TeacherId = teacher.Id, Value = 10 });
+        await grades.AddAsync(new Grade { StudentId = student2.Id, SubjectId = math.Id, TeacherId = teacher.Id, Value = 10 });
+        await grades.AddAsync(new Grade { StudentId = student.Id, SubjectId = physics.Id, TeacherId = teacher2.Id, Value = 9 });
+        await grades.AddAsync(new Grade { StudentId = student2.Id, SubjectId = physics.Id, TeacherId = teacher2.Id, Value = 8 });   
     }
 }
