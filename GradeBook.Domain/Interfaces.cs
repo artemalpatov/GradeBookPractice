@@ -3,6 +3,8 @@ namespace GradeBook.Domain;
 public interface IUserRepository
 {
     Task AddAsync(User user);
+    Task UpdateAsync(User user);
+    Task DeleteAsync(User user);
     Task<IReadOnlyList<User>> GetAllAsync();
     Task<User?> GetByEmailAsync(string email);
     Task<IReadOnlyList<Student>> GetStudentsAsync();

@@ -2,6 +2,7 @@ using GradeBook.Domain;
 
 namespace GradeBook.App;
 internal record GradeRow(Guid Id, string? Student, string? Subject, int Value, string Date, string Comment);
+internal record UserRow(Guid Id, string FullName, string Email, string Role);
 
 /// <summary>Placeholder main window: shows that the database and layers are connected.</summary>
 public class MainForm : Form
@@ -15,6 +16,7 @@ public class MainForm : Form
     private readonly TextBox _search = new() { PlaceholderText = "Search by student", Width = 160 };
     private readonly ComboBox _subjectFilter = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150 };
     private List<Grade> _gradeList = new();
+    private List<User> _userList = new();
     public bool LogoutRequested { get; private set; }
 
     public MainForm(User user, IUserRepository users, IGradeRepository grades, ISubjectRepository subjects)
@@ -54,7 +56,11 @@ public class MainForm : Form
         };
 
         if (user.Role == Role.Admin)
+        {
             top.Controls.Add(Btn("New user", () => Safe(NewUserAsync)));
+            top.Controls.Add(Btn("Edit user", () => Safe(UpdateUserAsync)));
+            top.Controls.Add(Btn("Delete user", () => Safe(DeleteUserAsync)));
+        }
 
         if (user.CanEditGrades)
         {
@@ -97,12 +103,47 @@ public class MainForm : Form
         }
     }
 
+    private User? SelectedUser
+    {
+        get
+        {
+            var row = _usersGrid.CurrentRow?.DataBoundItem as UserRow;
+            return row is null ? null : _userList.FirstOrDefault(u => u.Id == row.Id);
+        }
+    }
+
     private async Task NewUserAsync()
     {
         using var f = new UserEditForm(_users);
         if (f.ShowDialog(this) != DialogResult.OK || f.Result is null) return;
 
         await _users.AddAsync(f.Result);
+        await LoadDataAsync();
+    }
+
+    private async Task UpdateUserAsync()
+    {
+        var selected = SelectedUser;
+        if(selected is null)
+        {
+            MessageBox.Show(this, "Please select a user.", "Users");
+            return;
+        }
+
+        using var f = new UserEditForm(_users, selected);
+        if (f.ShowDialog(this) != DialogResult.OK || f.Result is null) return;
+
+        await _users.UpdateAsync(f.Result);
+        await LoadDataAsync();
+    }
+
+    private async Task DeleteUserAsync()
+    {
+        var user = SelectedUser;
+        if (user is null) return;
+        if (MessageBox.Show(this, "Are you sure you want to delete this user?", "Delete", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+
+        await _users.DeleteAsync(user);
         await LoadDataAsync();
     }
 
@@ -114,7 +155,7 @@ public class MainForm : Form
             return;
         }
 
-        using var f = new ReportForm(ReportBuilder.AvarageBySubject(_gradeList));
+        using var f = new ReportForm(ReportBuilder.AverageBySubject(_gradeList));
         f.ShowDialog(this);
     }
 
@@ -141,6 +182,13 @@ public class MainForm : Form
                 .Select(g => new GradeRow(g.Id, g.Student?.FullName, g.Subject?.Name, g.Value, g.Date.ToShortDateString(), g.Comment))
                 .ToList();
             if (_gradesGrid.Columns["Id"] is { } idColumn) idColumn.Visible = false;
+
+
+            _userList = users.ToList();
+            _usersGrid.DataSource = _userList
+                .Select(u => new UserRow(u.Id, u.FullName, u.Email, u.Role.ToString()))
+                .ToList();
+            if (_usersGrid.Columns["Id"] is { } userIdColumn) userIdColumn.Visible = false;
         }
         catch (Exception ex)
         {

@@ -1,5 +1,8 @@
 <Solution>
+  <Project Path="GradeBook.App/GradeBook.App.csproj">
+    <BuildDependency Project="GradeBook.Tests/GradeBook.Tests.csproj" />
+  </Project>
   <Project Path="GradeBook.Domain/GradeBook.Domain.csproj" />
   <Project Path="GradeBook.Infrastructure/GradeBook.Infrastructure.csproj" />
-  <Project Path="GradeBook.App/GradeBook.App.csproj" />
+  <Project Path="GradeBook.Tests/GradeBook.Tests.csproj" Id="cda6dacd-d7e5-43d7-8900-05088e954436" />
 </Solution>

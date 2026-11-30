@@ -15,6 +15,23 @@ public class SqlUserRepository : IUserRepository
         await db.SaveChangesAsync();
     }
 
+    public async Task UpdateAsync(User user)
+    {
+        await using var db = _f.CreateDbContext();
+        var existing = await db.Users.FirstOrDefaultAsync(u => u.Id == user.Id);
+        if (existing is null) return;
+        existing.FullName = user.FullName;
+        existing.Email = user.Email;
+        if (existing is Student existingStudent && user is Student updatedStudent) existingStudent.ClassName = updatedStudent.ClassName;
+        await db.SaveChangesAsync();
+    }
+
+    public async Task DeleteAsync(User user)
+    {
+        await using var db = _f.CreateDbContext();
+        await db.Users.Where(u => u.Id == user.Id).ExecuteDeleteAsync();
+    }
+
     public async Task<IReadOnlyList<User>> GetAllAsync()
     {
         await using var db = _f.CreateDbContext();

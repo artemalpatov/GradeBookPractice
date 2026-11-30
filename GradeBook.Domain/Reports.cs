@@ -8,7 +8,7 @@ namespace GradeBook.Domain
 
     public static class ReportBuilder
     {
-        public static List<AverageLine> AvarageBySubject(IEnumerable<Grade> grades) => 
+        public static List<AverageLine> AverageBySubject(IEnumerable<Grade> grades) => 
             grades.GroupBy(g => (Student: g.Student?.FullName ?? "?", Subject: g.Subject?.Name ?? "?"))
             .Select(x => new AverageLine(
                 x.Key.Student, x.Key.Subject, 
