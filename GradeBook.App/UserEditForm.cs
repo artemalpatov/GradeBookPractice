@@ -7,18 +7,20 @@ namespace GradeBook.App
     public partial class UserEditForm : Form
     {
         private readonly IUserRepository _users;
+        private readonly ISchoolClassRepository _classes;
         private readonly User? _existing;
         private readonly TextBox _name = new() { Width = 220 };
         private readonly TextBox _email = new() { Width = 220 };
         private readonly TextBox _password = new() { Width = 220, UseSystemPasswordChar = true };
         private readonly ComboBox _role = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 220 };
-        private readonly TextBox _className = new() { Width = 220 };
+        private readonly ComboBox _class = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 220 };
 
         public User? Result { get; private set; }
 
-        public UserEditForm(IUserRepository users, User? existing = null)
+        public UserEditForm(IUserRepository users, ISchoolClassRepository classes, User? existing = null)
         {
              _users = users;
+            _classes = classes;
             _existing = existing;
 
             Text = existing is null ? "New User" : "Edit User";
@@ -30,13 +32,13 @@ namespace GradeBook.App
 
             _role.Items.AddRange(new object[] {Role.Student, Role.Teacher, Role.Admin});
             _role.SelectedIndex = 0;
-            _role.SelectedIndexChanged += (_, _) => _className.Enabled = _role.SelectedItem is Role.Student && _existing is null;
+            _role.SelectedIndexChanged += (_, _) => UpdateClassEnabled();
 
             AddRow("Full Name:", _name, 15);
             AddRow("Email:", _email, 55);
             AddRow("Password:", _password, 95);
             AddRow("Role:", _role, 135);
-            AddRow("Class Name:", _className, 175);
+            AddRow("Class:", _class, 175);
 
             var save = new Button { Text = existing is null ? "Create" : "Save", Left = 110, Width = 80, Top = 225 };
             save.Click += async (_, _) => await OnSaveAsync();
@@ -50,11 +52,33 @@ namespace GradeBook.App
             {
                 _name.Text = _existing.FullName;
                 _email.Text = _existing.Email;
-                if (_existing is Student st) _className.Text = st.ClassName;
+                _role.SelectedItem = _existing.Role;
 
-                _password.Enabled = false;
+                _password.Enabled = false;   
                 _role.Enabled = false;
-                _className.Enabled = _existing is Student;
+            }
+            UpdateClassEnabled();
+            Load += async (_, _) => await LoadClassesAsync();
+        }
+
+        private void UpdateClassEnabled() => _class.Enabled = _role.SelectedItem is Role.Student;
+
+        private async Task LoadClassesAsync()
+        {
+            try
+            {
+                var classes = await _classes.GetAllAsync();
+                _class.Items.Clear();
+                _class.Items.Add("(no class)");
+                _class.Items.AddRange(classes.Cast<object>().ToArray());
+                _class.SelectedIndex = 0;
+
+                if (_existing is Student st && st.ClassId != null)
+                    _class.SelectedItem = classes.FirstOrDefault(c => c.Id == st.ClassId);
+            }
+            catch (Exception ex)
+            {
+                Warn(ex.InnerException?.Message ?? ex.Message);
             }
         }
 
@@ -83,11 +107,13 @@ namespace GradeBook.App
                     return;
                 }
 
+                var classId = (_class.SelectedItem as SchoolClass)?.Id;
+
                 if (_existing is not null)
                 {
                     _existing.FullName = name;
                     _existing.Email = email;
-                    if (_existing is Student st) st.ClassName = _className.Text.Trim();
+                    if (_existing is Student st) st.ClassId = classId;
                     Result = _existing;
                 }
                 else
@@ -99,7 +125,7 @@ namespace GradeBook.App
                     {
                         Role.Admin => new Admin(),
                         Role.Teacher => new Teacher(),
-                        _ => new Student { ClassName = _className.Text.Trim() }
+                        _ => new Student { ClassId = classId }
                     };
                     user.FullName = name;
                     user.Email = email;

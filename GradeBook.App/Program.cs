@@ -17,8 +17,9 @@ internal static class Program
         IUserRepository users = new SqlUserRepository(dbFactory);
         ISubjectRepository subjects = new SqlSubjectRepository(dbFactory);
         IGradeRepository grades = new SqlGradeRepository(dbFactory);
+        ISchoolClassRepository classes = new SqlClassRepository(dbFactory);
 
-        Seed(users, subjects, grades).GetAwaiter().GetResult();
+        Seed(users, subjects, grades, classes).GetAwaiter().GetResult();
 
         User? user = null;
 
@@ -33,7 +34,7 @@ internal static class Program
                 if (login.ShowDialog() != DialogResult.OK) break;
                 user = login.LoggedIn;
             }
-            using var main = new MainForm(user!, users, grades, subjects);
+            using var main = new MainForm(user!, users, grades, subjects, classes);
             Application.Run(main);
 
             if (!main.LogoutRequested) return;
@@ -43,14 +44,17 @@ internal static class Program
     }
 
     // Demo data on first run
-    private static async Task Seed(IUserRepository users, ISubjectRepository subjects, IGradeRepository grades)
+    private static async Task Seed(IUserRepository users, ISubjectRepository subjects, IGradeRepository grades, ISchoolClassRepository classes)
     {
         if (await users.AnyAsync()) return;
 
+        var class11A = new SchoolClass { Name = "11A" };
+        await classes.AddAsync(class11A );
+
         var teacher = new Teacher { FullName = "Math Teacher", Email = "teacher@school.lt", PasswordHash = PasswordHasher.Hash("teacher123") };
         var teacher2 = new Teacher { FullName = "Physics Teacher", Email = "physics@school.lt", PasswordHash = PasswordHasher.Hash("teacher123")};
-        var student = new Student { FullName = "Artem", Email = "artem@school.lt", ClassName = "11A", PasswordHash = PasswordHasher.Hash("student123") };
-        var student2 = new Student { FullName = "Nikita", Email = "nikita@school.lt", ClassName = "11A", PasswordHash = PasswordHasher.Hash("student123") };
+        var student = new Student { FullName = "Artem", Email = "artem@school.lt", ClassId = class11A.Id, PasswordHash = PasswordHasher.Hash("student123") };
+        var student2 = new Student { FullName = "Nikita", Email = "nikita@school.lt", ClassId = class11A.Id , PasswordHash = PasswordHasher.Hash("student123") };
         var math = new Subject { Name = "Math" };
         var physics = new Subject { Name = "Physics" };
         var chemistry = new Subject { Name = "Chemistry" };

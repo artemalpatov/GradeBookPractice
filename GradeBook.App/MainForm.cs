@@ -1,4 +1,5 @@
 using GradeBook.Domain;
+using static System.ComponentModel.Design.ObjectSelectorEditor;
 
 namespace GradeBook.App;
 internal record GradeRow(Guid Id, string? Student, string? Subject, int Value, string Date, string Comment);
@@ -11,6 +12,7 @@ public class MainForm : Form
     private readonly IGradeRepository _grades;
     private readonly User _user;
     private readonly ISubjectRepository _subjects;
+    private readonly ISchoolClassRepository _classes;
     private readonly DataGridView _usersGrid = NewGrid();
     private readonly DataGridView _gradesGrid = NewGrid();
     private readonly TextBox _search = new() { PlaceholderText = "Search by student", Width = 160 };
@@ -19,12 +21,13 @@ public class MainForm : Form
     private List<User> _userList = new();
     public bool LogoutRequested { get; private set; }
 
-    public MainForm(User user, IUserRepository users, IGradeRepository grades, ISubjectRepository subjects)
+    public MainForm(User user, IUserRepository users, IGradeRepository grades, ISubjectRepository subjects, ISchoolClassRepository classes)
     {
         _user = user;
         _users = users;
         _grades = grades;
         _subjects = subjects;
+        _classes = classes;
 
         Text = $"Gradebook - {user.FullName}({user.Role})";
         Size = new Size(800, 450);
@@ -45,8 +48,8 @@ public class MainForm : Form
         if (user.Role != Role.Student) 
             top.Controls.Add(_search);
         top.Controls.Add(_subjectFilter);
-        top.Controls.Add(Btn("Search", async () => Safe(LoadDataAsync)));
-        top.Controls.Add(Btn("Reset", async () => Safe(ResetFilterAsync)));
+        top.Controls.Add(Btn("Search", () => Safe(LoadDataAsync)));
+        top.Controls.Add(Btn("Reset", () => Safe(ResetFilterAsync)));
 
         _search.KeyDown += (_, e) =>
         {
@@ -60,6 +63,8 @@ public class MainForm : Form
             top.Controls.Add(Btn("New user", () => Safe(NewUserAsync)));
             top.Controls.Add(Btn("Edit user", () => Safe(UpdateUserAsync)));
             top.Controls.Add(Btn("Delete user", () => Safe(DeleteUserAsync)));
+            top.Controls.Add(Btn("New subject", () => Safe(NewSubjectAsync)));   
+            top.Controls.Add(Btn("New class", () => Safe(NewClassAsync)));
         }
 
         if (user.CanEditGrades)
@@ -103,6 +108,8 @@ public class MainForm : Form
         }
     }
 
+
+    // ---------- Users ----------
     private User? SelectedUser
     {
         get
@@ -114,7 +121,7 @@ public class MainForm : Form
 
     private async Task NewUserAsync()
     {
-        using var f = new UserEditForm(_users);
+        using var f = new UserEditForm(_users, _classes);
         if (f.ShowDialog(this) != DialogResult.OK || f.Result is null) return;
 
         await _users.AddAsync(f.Result);
@@ -130,7 +137,7 @@ public class MainForm : Form
             return;
         }
 
-        using var f = new UserEditForm(_users, selected);
+        using var f = new UserEditForm(_users, _classes, selected);
         if (f.ShowDialog(this) != DialogResult.OK || f.Result is null) return;
 
         await _users.UpdateAsync(f.Result);
@@ -141,12 +148,38 @@ public class MainForm : Form
     {
         var user = SelectedUser;
         if (user is null) return;
+        if (user.Id == _user.Id)
+        {
+            MessageBox.Show(this, "You cannot delete your own account.", "Users");
+            return;
+        }
         if (MessageBox.Show(this, "Are you sure you want to delete this user?", "Delete", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
 
         await _users.DeleteAsync(user);
         await LoadDataAsync();
     }
 
+
+    // ---------- Catalogs ----------
+    private async Task NewSubjectAsync()
+    {
+        using var f = new NameInputForm("New subject", "Subject name");
+        if (f.ShowDialog(this) != DialogResult.OK) return;
+
+        await _subjects.AddAsync(new Subject { Name = f.Value });
+        await LoadSubjectsAsync();   
+    }
+
+    private async Task NewClassAsync()
+    {
+        using var f = new NameInputForm("New class", "Class name");
+        if (f.ShowDialog(this) != DialogResult.OK) return;
+
+        await _classes.AddAsync(new SchoolClass { Name = f.Value });
+    }
+
+
+    // ---------- Report ----------
     private void OpenReport()
     {
         if (_gradeList.Count == 0)
@@ -159,6 +192,8 @@ public class MainForm : Form
         f.ShowDialog(this);
     }
 
+
+    // ---------- Loading ----------
     private async Task LoadDataAsync()
     {
         try
@@ -211,6 +246,8 @@ public class MainForm : Form
         await LoadDataAsync();
     }
 
+
+    // ---------- Grades ----------
     private Grade? SelectedGrade
     {
         get

@@ -24,3 +24,9 @@ public interface IGradeRepository
     Task DeleteAsync(Grade grade);
     Task<IReadOnlyList<Grade>> GetAllAsync();   // includes Student and Subject
 }
+
+public interface ISchoolClassRepository
+{
+    Task AddAsync(SchoolClass schoolClass);
+    Task<IReadOnlyList<SchoolClass>> GetAllAsync();
+}

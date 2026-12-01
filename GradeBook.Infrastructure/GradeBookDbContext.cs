@@ -10,6 +10,7 @@ public class GradeBookDbContext : DbContext
     public DbSet<User> Users => Set<User>();
     public DbSet<Subject> Subjects => Set<Subject>();
     public DbSet<Grade> Grades => Set<Grade>();
+    public DbSet<SchoolClass> Classes => Set<SchoolClass>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -27,7 +28,14 @@ public class GradeBookDbContext : DbContext
         {
             e.HasOne(g => g.Student).WithMany().HasForeignKey(g => g.StudentId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(g => g.Subject).WithMany().HasForeignKey(g => g.SubjectId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(g => g.TeacherId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable("Grades", t => t.HasCheckConstraint("CK_Grades_Value", "\"Value\" BETWEEN 1 AND 10"));
         });
+
+        b.Entity<SchoolClass>().HasIndex(c => c.Name).IsUnique();
+        b.Entity<Subject>().HasIndex(s => s.Name).IsUnique();
+
+        b.Entity<Student>().HasOne(s => s.Class).WithMany().HasForeignKey(s => s.ClassId).OnDelete(DeleteBehavior.SetNull);
     }
 }
 

@@ -20,9 +20,11 @@ public class SqlUserRepository : IUserRepository
         await using var db = _f.CreateDbContext();
         var existing = await db.Users.FirstOrDefaultAsync(u => u.Id == user.Id);
         if (existing is null) return;
+
         existing.FullName = user.FullName;
-        existing.Email = user.Email;
-        if (existing is Student existingStudent && user is Student updatedStudent) existingStudent.ClassName = updatedStudent.ClassName;
+        existing.Email = user.Email.Trim().ToLowerInvariant();
+        if (existing is Student existingStudent && user is Student updatedStudent) existingStudent.ClassId = updatedStudent.ClassId;
+
         await db.SaveChangesAsync();
     }
 
@@ -35,7 +37,10 @@ public class SqlUserRepository : IUserRepository
     public async Task<IReadOnlyList<User>> GetAllAsync()
     {
         await using var db = _f.CreateDbContext();
-        return await db.Users.OrderBy(u => u.FullName).ToListAsync();
+        return await db.Users
+            .Include(u => ((Student)u).Class)
+            .OrderBy(u => u.FullName)
+            .ToListAsync();
     }
 
     public async Task<User?> GetByEmailAsync(string email)
@@ -111,5 +116,22 @@ public class SqlGradeRepository : IGradeRepository
         await using var db = _f.CreateDbContext();
         return await db.Grades.Include(g => g.Student).Include(g => g.Subject)
                               .OrderByDescending(g => g.Date).ToListAsync();
+    }
+}
+
+public class SqlClassRepository : ISchoolClassRepository
+{
+    private readonly IDbContextFactory<GradeBookDbContext> _f;
+    public SqlClassRepository(IDbContextFactory<GradeBookDbContext> f) => _f = f;
+    public async Task AddAsync(SchoolClass schoolClass)
+    {
+        await using var db = _f.CreateDbContext();
+        db.Classes.Add(schoolClass);
+        await db.SaveChangesAsync();
+    }
+    public async Task<IReadOnlyList<SchoolClass>> GetAllAsync()
+    {
+        await using var db = _f.CreateDbContext();
+        return await db.Classes.OrderBy(c => c.Name).ToListAsync();
     }
 }

@@ -18,8 +18,16 @@ public class Admin : User { public override Role Role => Role.Admin; public over
 public class Teacher : User { public override Role Role => Role.Teacher; public override bool CanEditGrades => true; }
 public class Student : User
 {
-    public string? ClassName { get; set; }
+    public Guid? ClassId { get; set; }
+    public SchoolClass? Class { get; set; }
     public override Role Role => Role.Student;
+}
+
+public class SchoolClass
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Name { get; set; } = "";
+    public override string ToString() => Name;
 }
 
 public class Subject
