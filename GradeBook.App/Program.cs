@@ -1,5 +1,6 @@
 using GradeBook.Domain;
 using GradeBook.Infrastructure;
+using static GradeBook.Domain.Grade;
 
 namespace GradeBook.App;
 
@@ -18,8 +19,9 @@ internal static class Program
         ISubjectRepository subjects = new SqlSubjectRepository(dbFactory);
         IGradeRepository grades = new SqlGradeRepository(dbFactory);
         ISchoolClassRepository classes = new SqlClassRepository(dbFactory);
+        ITeachingAssignmentRepository assignments = new SqlTeachingAssignmentRepository(dbFactory);
 
-        Seed(users, subjects, grades, classes).GetAwaiter().GetResult();
+        Seed(users, subjects, grades, classes, assignments).GetAwaiter().GetResult();
 
         User? user = null;
 
@@ -34,7 +36,7 @@ internal static class Program
                 if (login.ShowDialog() != DialogResult.OK) break;
                 user = login.LoggedIn;
             }
-            using var main = new MainForm(user!, users, grades, subjects, classes);
+            using var main = new MainForm(user!, users, grades, subjects, classes, assignments);
             Application.Run(main);
 
             if (!main.LogoutRequested) return;
@@ -44,7 +46,7 @@ internal static class Program
     }
 
     // Demo data on first run
-    private static async Task Seed(IUserRepository users, ISubjectRepository subjects, IGradeRepository grades, ISchoolClassRepository classes)
+    private static async Task Seed(IUserRepository users, ISubjectRepository subjects, IGradeRepository grades, ISchoolClassRepository classes, ITeachingAssignmentRepository assignments)
     {
         if (await users.AnyAsync()) return;
 
@@ -69,6 +71,7 @@ internal static class Program
         await grades.AddAsync(new Grade { StudentId = student.Id, SubjectId = math.Id, TeacherId = teacher.Id, Value = 10 });
         await grades.AddAsync(new Grade { StudentId = student2.Id, SubjectId = math.Id, TeacherId = teacher.Id, Value = 10 });
         await grades.AddAsync(new Grade { StudentId = student.Id, SubjectId = physics.Id, TeacherId = teacher2.Id, Value = 9 });
-        await grades.AddAsync(new Grade { StudentId = student2.Id, SubjectId = physics.Id, TeacherId = teacher2.Id, Value = 8 });   
+        await grades.AddAsync(new Grade { StudentId = student2.Id, SubjectId = physics.Id, TeacherId = teacher2.Id, Value = 8 });
+        await assignments.AddAsync(new TeachingAssignment { TeacherId = teacher.Id, SubjectId = math.Id, ClassId = class11A.Id });
     }
 }

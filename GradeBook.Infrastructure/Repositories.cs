@@ -1,5 +1,6 @@
 using GradeBook.Domain;
 using Microsoft.EntityFrameworkCore;
+using static GradeBook.Domain.Grade;
 
 namespace GradeBook.Infrastructure;
 
@@ -54,6 +55,12 @@ public class SqlUserRepository : IUserRepository
     {
         await using var db = _f.CreateDbContext();
         return await db.Users.OfType<Student>().OrderBy(s => s.FullName).ToListAsync();
+    }
+
+    public async Task<IReadOnlyList<Teacher>> GetTeachersAsync()
+    {
+        await using var db = _f.CreateDbContext();
+        return await db.Users.OfType<Teacher>().OrderBy(t => t.FullName).ToListAsync();
     }
 
     public async Task<bool> AnyAsync()
@@ -133,5 +140,37 @@ public class SqlClassRepository : ISchoolClassRepository
     {
         await using var db = _f.CreateDbContext();
         return await db.Classes.OrderBy(c => c.Name).ToListAsync();
+    }
+}
+
+public class SqlTeachingAssignmentRepository : ITeachingAssignmentRepository
+{
+    private readonly IDbContextFactory<GradeBookDbContext> _f;
+    public SqlTeachingAssignmentRepository(IDbContextFactory<GradeBookDbContext> f) => _f = f;
+    
+    public async Task AddAsync(TeachingAssignment assignment)
+    {
+        await using var db = _f.CreateDbContext();
+        db.TeachingAssignments.Add(assignment);
+        await db.SaveChangesAsync();
+    }
+
+    public async Task<IReadOnlyList<TeachingAssignment>> GetAllAsync()
+    {
+        await using var db = _f.CreateDbContext();
+        return await db.TeachingAssignments.Include(a => a.Teacher).Include(a => a.Subject).Include(a => a.Class)
+                                           .OrderBy(a => a.Teacher!.FullName).ThenBy(a => a.Subject!.Name).ToListAsync();
+    }
+
+    public async Task DeleteAsync(TeachingAssignment assignment)
+    {
+        await using var db = _f.CreateDbContext();
+        await db.TeachingAssignments.Where(a => a.Id == assignment.Id).ExecuteDeleteAsync();
+    }
+
+    public async Task<bool> ExistsAsync(Guid teacherId, Guid subjectId, Guid classId)
+    {
+        await using var db = _f.CreateDbContext();
+        return await db.TeachingAssignments.AnyAsync(a => a.TeacherId == teacherId && a.SubjectId == subjectId && a.ClassId == classId);
     }
 }

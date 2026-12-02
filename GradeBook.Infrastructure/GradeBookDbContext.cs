@@ -1,5 +1,6 @@
 using GradeBook.Domain;
 using Microsoft.EntityFrameworkCore;
+using static GradeBook.Domain.Grade;
 
 namespace GradeBook.Infrastructure;
 
@@ -11,10 +12,10 @@ public class GradeBookDbContext : DbContext
     public DbSet<Subject> Subjects => Set<Subject>();
     public DbSet<Grade> Grades => Set<Grade>();
     public DbSet<SchoolClass> Classes => Set<SchoolClass>();
+    public DbSet<TeachingAssignment> TeachingAssignments => Set<TeachingAssignment>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
-        // Admin / Teacher / Student share one table "Users"
         b.Entity<User>(e =>
         {
             e.HasIndex(u => u.Email).IsUnique();
@@ -36,6 +37,14 @@ public class GradeBookDbContext : DbContext
         b.Entity<Subject>().HasIndex(s => s.Name).IsUnique();
 
         b.Entity<Student>().HasOne(s => s.Class).WithMany().HasForeignKey(s => s.ClassId).OnDelete(DeleteBehavior.SetNull);
+
+        b.Entity<TeachingAssignment>(e =>
+        {
+            e.HasIndex(a => new { a.TeacherId, a.SubjectId, a.ClassId }).IsUnique();
+            e.HasOne(a => a.Teacher).WithMany().HasForeignKey(a => a.TeacherId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(a => a.Subject).WithMany().HasForeignKey(a => a.SubjectId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(a => a.Class).WithMany().HasForeignKey(a => a.ClassId).OnDelete(DeleteBehavior.Cascade);
+        });
     }
 }
 

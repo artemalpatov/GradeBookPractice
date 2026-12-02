@@ -59,4 +59,15 @@ public class Grade
 
     public Student? Student { get; set; }
     public Subject? Subject { get; set; }
+
+    public class TeachingAssignment
+    {
+        public Guid Id { get; set; } = Guid.NewGuid();
+        public Guid TeacherId { get; set; }
+        public Guid SubjectId { get; set; }
+        public Guid ClassId { get; set; }
+        public Teacher? Teacher { get; set; }
+        public Subject? Subject { get; set; }
+        public SchoolClass? Class { get; set; }
+    }
 }

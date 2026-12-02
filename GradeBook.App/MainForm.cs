@@ -1,9 +1,11 @@
 using GradeBook.Domain;
+using static GradeBook.Domain.Grade;
 using static System.ComponentModel.Design.ObjectSelectorEditor;
 
 namespace GradeBook.App;
 internal record GradeRow(Guid Id, string? Student, string? Subject, int Value, string Date, string Comment);
 internal record UserRow(Guid Id, string FullName, string Email, string Role);
+internal record AssignmentRow(Guid Id, string? Teacher, string? Subject, string? Class);
 
 /// <summary>Placeholder main window: shows that the database and layers are connected.</summary>
 public class MainForm : Form
@@ -13,21 +15,25 @@ public class MainForm : Form
     private readonly User _user;
     private readonly ISubjectRepository _subjects;
     private readonly ISchoolClassRepository _classes;
+    private readonly ITeachingAssignmentRepository _assignments;
+    private readonly DataGridView _assignmentsGrid = NewGrid();
     private readonly DataGridView _usersGrid = NewGrid();
     private readonly DataGridView _gradesGrid = NewGrid();
     private readonly TextBox _search = new() { PlaceholderText = "Search by student", Width = 160 };
     private readonly ComboBox _subjectFilter = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150 };
     private List<Grade> _gradeList = new();
     private List<User> _userList = new();
+    private List<TeachingAssignment> _assignmentList = new();
     public bool LogoutRequested { get; private set; }
 
-    public MainForm(User user, IUserRepository users, IGradeRepository grades, ISubjectRepository subjects, ISchoolClassRepository classes)
+    public MainForm(User user, IUserRepository users, IGradeRepository grades, ISubjectRepository subjects, ISchoolClassRepository classes, ITeachingAssignmentRepository assignments)
     {
         _user = user;
         _users = users;
         _grades = grades;
         _subjects = subjects;
         _classes = classes;
+        _assignments = assignments;
 
         Text = $"Gradebook - {user.FullName}({user.Role})";
         Size = new Size(800, 450);
@@ -40,6 +46,10 @@ public class MainForm : Form
         gradesTab.Controls.Add(_gradesGrid);
         if (user.Role == Role.Admin) tabs.TabPages.Add(usersTab);
         tabs.TabPages.Add(gradesTab);
+
+        var assignmentsTab = new TabPage("Teaching");
+        assignmentsTab.Controls.Add(_assignmentsGrid);
+        tabs.TabPages.Add(assignmentsTab);
         Controls.Add(tabs);
 
         var top = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(6) };
@@ -65,6 +75,8 @@ public class MainForm : Form
             top.Controls.Add(Btn("Delete user", () => Safe(DeleteUserAsync)));
             top.Controls.Add(Btn("New subject", () => Safe(NewSubjectAsync)));   
             top.Controls.Add(Btn("New class", () => Safe(NewClassAsync)));
+            top.Controls.Add(Btn("Assign teacher", () => Safe(NewAssignmentAsync)));
+            top.Controls.Add(Btn("Remove assignment", () => Safe(DeleteAssignmentAsync)));
         }
 
         if (user.CanEditGrades)
@@ -224,6 +236,19 @@ public class MainForm : Form
                 .Select(u => new UserRow(u.Id, u.FullName, u.Email, u.Role.ToString()))
                 .ToList();
             if (_usersGrid.Columns["Id"] is { } userIdColumn) userIdColumn.Visible = false;
+
+
+            var assignments = await _assignments.GetAllAsync();
+            if (_user.Role == Role.Teacher) 
+                assignments = assignments.Where(a => a.TeacherId == _user.Id).ToList();
+            if (_user is Student me)   
+                assignments = assignments.Where(a => me.ClassId != null && a.ClassId == me.ClassId).ToList();
+
+            _assignmentList = assignments.ToList();
+            _assignmentsGrid.DataSource = _assignmentList
+                .Select(a => new AssignmentRow(a.Id, a.Teacher?.FullName, a.Subject?.Name, a.Class?.Name))
+                .ToList();
+            if (_assignmentsGrid.Columns["Id"] is { } assignmentIdColumn) assignmentIdColumn.Visible = false;
         }
         catch (Exception ex)
         {
@@ -263,6 +288,11 @@ public class MainForm : Form
     {
         using var f = new GradeEditForm(_users, _subjects, null);
         if (f.ShowDialog(this) != DialogResult.OK || f.Result is null) return;
+        if (_user.Role == Role.Teacher && !await MayGradeAsync(f.Result.StudentId, f.Result.SubjectId))
+        {
+            MessageBox.Show(this, "You do not teach this subject to the student's class.", "Grade");
+            return;
+        }
 
         f.Result.TeacherId = _user.Id;
         await _grades.AddAsync(f.Result);
@@ -292,4 +322,47 @@ public class MainForm : Form
         await LoadDataAsync();
     }
 
+    // ---------- Assignments ----------
+    private TeachingAssignment? SelectedAssignment
+    {
+        get
+        {
+            var row = _assignmentsGrid.CurrentRow?.DataBoundItem as AssignmentRow;
+            return row is null ? null : _assignmentList.FirstOrDefault(a => a.Id == row.Id);
+        }
+    }
+
+    private async Task NewAssignmentAsync()
+    {
+        using var f = new AssignmentForm(_users, _subjects, _classes);
+        if (f.ShowDialog(this) != DialogResult.OK || f.Result is null) return;
+
+        var a = f.Result;
+        if (await _assignments.ExistsAsync(a.TeacherId, a.SubjectId, a.ClassId))
+        {
+            MessageBox.Show(this, "This assignment already exists.", "Teaching");
+            return;
+        }
+
+        await _assignments.AddAsync(a);
+        await LoadDataAsync();
+    }
+
+    private async Task DeleteAssignmentAsync()
+    {
+        var assignment = SelectedAssignment;
+        if (assignment is null) return;
+        if (MessageBox.Show(this, "Remove the selected assignment?", "Delete", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+
+        await _assignments.DeleteAsync(assignment);
+        await LoadDataAsync();
+    }
+
+    /// <summary>Teacher may grade a student only if he teaches this subject to the student's class.</summary>
+    private async Task<bool> MayGradeAsync(Guid studentId, Guid subjectId)
+    {
+        var student = (await _users.GetStudentsAsync()).FirstOrDefault(s => s.Id == studentId);
+        if (student?.ClassId is not Guid classId) return false;
+        return await _assignments.ExistsAsync(_user.Id, subjectId, classId);
+    }
 }
