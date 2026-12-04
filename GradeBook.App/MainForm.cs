@@ -11,7 +11,8 @@ internal record AssignmentRow(Guid Id, string? Teacher, string? Subject, string?
 public class MainForm : Form
 {
     private readonly IUserRepository _users;
-    private readonly IGradeRepository _grades;
+    private readonly GradeService _gradeService;
+    private readonly EventHandler<Grade> _lowGradeHandler;
     private readonly User _user;
     private readonly ISubjectRepository _subjects;
     private readonly ISchoolClassRepository _classes;
@@ -26,14 +27,20 @@ public class MainForm : Form
     private List<TeachingAssignment> _assignmentList = new();
     public bool LogoutRequested { get; private set; }
 
-    public MainForm(User user, IUserRepository users, IGradeRepository grades, ISubjectRepository subjects, ISchoolClassRepository classes, ITeachingAssignmentRepository assignments)
+    public MainForm(User user, IUserRepository users, GradeService gradeService, ISubjectRepository subjects, ISchoolClassRepository classes, ITeachingAssignmentRepository assignments)
     {
         _user = user;
         _users = users;
-        _grades = grades;
+        _gradeService = gradeService;
         _subjects = subjects;
         _classes = classes;
         _assignments = assignments;
+
+        _lowGradeHandler = (_, g) =>
+            MessageBox.Show(this, $"Notification: low grade ({g.Value}) was saved.", "Grade");
+        _gradeService.LowGradeAdded += _lowGradeHandler;
+        FormClosed += (_, _) => _gradeService.LowGradeAdded -= _lowGradeHandler;
+
 
         Text = $"Gradebook - {user.FullName}({user.Role})";
         Size = new Size(800, 450);
@@ -213,17 +220,14 @@ public class MainForm : Form
             var users = await _users.GetAllAsync();
             _usersGrid.DataSource = users.Select(u => new { u.FullName, u.Email, Role = u.Role.ToString() }).ToList();
 
-            var grades = await _grades.GetAllAsync();
-            if (_user.Role == Role.Student) grades = grades.Where(g => g.StudentId == _user.Id).ToList();
-            if (_user.Role == Role.Teacher) grades = grades.Where(g => g.TeacherId == _user.Id).ToList();
+            var subjectId = (_subjectFilter.SelectedItem as Subject)?.Id;
+            _gradeList = (await _gradeService.GetVisibleAsync(_user, _search.Text, subjectId)).ToList();
 
             var name = _search.Text.Trim();
             if (name.Length > 0)
-                grades = grades.Where(g => g.Student != null && g.Student.FullName.Contains(name, StringComparison.OrdinalIgnoreCase)).ToList();
+                _gradeList = _gradeList.Where(g => g.Student != null && g.Student.FullName.Contains(name, StringComparison.OrdinalIgnoreCase)).ToList();
 
-            if (_subjectFilter.SelectedItem is Subject sb) grades = grades.Where(g => g.SubjectId == sb.Id).ToList();
-
-            _gradeList = grades.ToList();
+            if (_subjectFilter.SelectedItem is Subject sb) _gradeList = _gradeList.Where(g => g.SubjectId == sb.Id).ToList();
 
             _gradesGrid.DataSource = _gradeList
                 .Select(g => new GradeRow(g.Id, g.Student?.FullName, g.Subject?.Name, g.Value, g.Date.ToShortDateString(), g.Comment))
@@ -282,20 +286,12 @@ public class MainForm : Form
         }
     }
 
-    private bool CanModify(Grade g) => _user.Role == Role.Admin || g.TeacherId == _user.Id;
-
     private async Task AddAsync()
     {
         using var f = new GradeEditForm(_users, _subjects, null);
         if (f.ShowDialog(this) != DialogResult.OK || f.Result is null) return;
-        if (_user.Role == Role.Teacher && !await MayGradeAsync(f.Result.StudentId, f.Result.SubjectId))
-        {
-            MessageBox.Show(this, "You do not teach this subject to the student's class.", "Grade");
-            return;
-        }
 
-        f.Result.TeacherId = _user.Id;
-        await _grades.AddAsync(f.Result);
+        await _gradeService.AddAsync(_user, f.Result); 
         await LoadDataAsync();
     }
 
@@ -303,11 +299,16 @@ public class MainForm : Form
     {
         var grade = SelectedGrade;
         if (grade is null) return;
-        if (!CanModify(grade)) { MessageBox.Show(this, "You cannot edit this grade.", "Grade"); return; }
+        if (!_gradeService.CanModify(_user, grade))
+        {
+            MessageBox.Show(this, "You cannot edit this grade.", "Grade");
+            return;
+        }
 
         using var f = new GradeEditForm(_users, _subjects, grade);
         if (f.ShowDialog(this) != DialogResult.OK || f.Result is null) return;
-        await _grades.UpdateAsync(f.Result);
+
+        await _gradeService.UpdateAsync(_user, grade, f.Result);
         await LoadDataAsync();
     }
 
@@ -315,10 +316,14 @@ public class MainForm : Form
     {
         var grade = SelectedGrade;
         if (grade is null) return;
-        if (!CanModify(grade)) { MessageBox.Show(this, "You cannot delete this grade.", "Grade"); return; }
+        if (!_gradeService.CanModify(_user, grade))
+        {
+            MessageBox.Show(this, "You cannot delete this grade.", "Grade");
+            return;
+        }
         if (MessageBox.Show(this, "Are you sure you want to delete this grade?", "Delete", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
-        
-        await _grades.DeleteAsync(grade);
+
+        await _gradeService.DeleteAsync(_user, grade);
         await LoadDataAsync();
     }
 
@@ -356,13 +361,5 @@ public class MainForm : Form
 
         await _assignments.DeleteAsync(assignment);
         await LoadDataAsync();
-    }
-
-    /// <summary>Teacher may grade a student only if he teaches this subject to the student's class.</summary>
-    private async Task<bool> MayGradeAsync(Guid studentId, Guid subjectId)
-    {
-        var student = (await _users.GetStudentsAsync()).FirstOrDefault(s => s.Id == studentId);
-        if (student?.ClassId is not Guid classId) return false;
-        return await _assignments.ExistsAsync(_user.Id, subjectId, classId);
     }
 }

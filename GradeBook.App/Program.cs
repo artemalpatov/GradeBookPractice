@@ -20,6 +20,7 @@ internal static class Program
         IGradeRepository grades = new SqlGradeRepository(dbFactory);
         ISchoolClassRepository classes = new SqlClassRepository(dbFactory);
         ITeachingAssignmentRepository assignments = new SqlTeachingAssignmentRepository(dbFactory);
+        var gradeService = new GradeService(grades, users, assignments);
 
         Seed(users, subjects, grades, classes, assignments).GetAwaiter().GetResult();
 
@@ -36,7 +37,7 @@ internal static class Program
                 if (login.ShowDialog() != DialogResult.OK) break;
                 user = login.LoggedIn;
             }
-            using var main = new MainForm(user!, users, grades, subjects, classes, assignments);
+            using var main = new MainForm(user!, users, gradeService, subjects, classes, assignments);
             Application.Run(main);
 
             if (!main.LogoutRequested) return;
