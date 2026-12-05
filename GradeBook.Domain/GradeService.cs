@@ -28,10 +28,7 @@ namespace GradeBook.Domain
 
         public async Task<IReadOnlyList<Grade>> GetVisibleAsync(User actor, string? studentName, Guid? subjectId)
         {
-            IEnumerable<Grade> grades = await _grades.GetAllAsync();
-
-            if (actor.Role == Role.Student) grades = grades.Where(g => g.StudentId == actor.Id);
-            if (actor.Role == Role.Teacher) grades = grades.Where(g => g.TeacherId == actor.Id);
+            IEnumerable<Grade> grades = (await _grades.GetAllAsync()).Where(actor.CanSeeGrade);
 
             var name = studentName?.Trim();
             if (!string.IsNullOrEmpty(name))
@@ -43,8 +40,7 @@ namespace GradeBook.Domain
             return grades.ToList();
         }
 
-        public bool CanModify(User actor, Grade grade) =>
-            actor.CanEditGrades && (actor.Role == Role.Admin || grade.TeacherId == actor.Id);
+        public bool CanModify(User actor, Grade grade) => actor.CanModifyGrade(grade);  
 
         public async Task AddAsync(User actor, Grade grade)
         {

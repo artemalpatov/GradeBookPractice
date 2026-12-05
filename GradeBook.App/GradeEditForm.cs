@@ -10,7 +10,7 @@ namespace GradeBook.App
 
         private readonly ComboBox _student = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 220 };
         private readonly ComboBox _subject = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 220 };
-        private readonly NumericUpDown _value = new() { Minimum = 1, Maximum = 10, Width = 220 };
+        private readonly NumericUpDown _value = new() { Minimum = 1, Maximum = 10, Value = 10, Width = 220 };
         private readonly DateTimePicker _date = new() { MaxDate = DateTime.Today, Value = DateTime.Today, Width = 220 };
         private readonly TextBox _comment = new() { MaxLength = 200, Width = 200 };
 
@@ -56,40 +56,55 @@ namespace GradeBook.App
 
         private async Task LoadListsAsync()
         {
-            var students = await _users.GetStudentsAsync();
-            var subjects = await _subjects.GetAllAsync();
-            _student.Items.AddRange(students.Cast<object>().ToArray());
-            _subject.Items.AddRange(subjects.Cast<object>().ToArray());
+            try
+            {
+                var students = await _users.GetStudentsAsync();
+                var subjects = await _subjects.GetAllAsync();
+                _student.Items.AddRange(students.Cast<object>().ToArray());
+                _subject.Items.AddRange(subjects.Cast<object>().ToArray());
 
-            if (_existing is null) return;
+                if (_existing is null) return;
 
-            _student.SelectedItem = students.FirstOrDefault(s => s.Id == _existing.StudentId);
-            _subject.SelectedItem = subjects.FirstOrDefault(s => s.Id == _existing.SubjectId);
-            _value.Value = _existing.Value;
-            _date.Value = _existing.Date;
-            _comment.Text = _existing.Comment;
-            _student.Enabled = false;
-            _subject.Enabled = false;
+                _student.SelectedItem = students.FirstOrDefault(s => s.Id == _existing.StudentId);
+                _subject.SelectedItem = subjects.FirstOrDefault(s => s.Id == _existing.SubjectId);
+                _value.Value = _existing.Value;
+                _date.Value = _existing.Date;
+                _comment.Text = _existing.Comment;
+                _student.Enabled = false;
+                _subject.Enabled = false;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.InnerException?.Message ?? ex.Message, Text);
+            }
         }
 
         private void OnSave()
         {
             if (_student.SelectedItem is not Student st || _subject.SelectedItem is not Subject sb)
             {
-                MessageBox.Show("Please select a student and a subject.", "Grade");
+                MessageBox.Show(this, "Please select a student and a subject.", "Grade");
                 return;
             }
 
-            Result = new Grade
+            try
             {
-                Id = _existing?.Id ?? Guid.NewGuid(),
-                StudentId = st.Id,
-                SubjectId = sb.Id,
-                Value = (int)_value.Value,
-                Date = _date.Value,
-                Comment = _comment.Text.Trim()
-            };
-            DialogResult = DialogResult.OK;
+                Result = new Grade
+                {
+                    Id = _existing?.Id ?? Guid.NewGuid(),
+                    StudentId = st.Id,
+                    SubjectId = sb.Id,
+                    TeacherId = _existing?.TeacherId ?? Guid.Empty,   
+                    Value = (int)_value.Value,
+                    Date = _date.Value,
+                    Comment = _comment.Text.Trim()
+                };
+                DialogResult = DialogResult.OK;
+            }
+            catch (ArgumentException ex)
+            {
+                MessageBox.Show(this, ex.Message, "Grade");
+            }
         }
     }
 }

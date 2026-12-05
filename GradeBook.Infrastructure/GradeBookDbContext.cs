@@ -1,6 +1,5 @@
 using GradeBook.Domain;
 using Microsoft.EntityFrameworkCore;
-using static GradeBook.Domain.Grade;
 
 namespace GradeBook.Infrastructure;
 

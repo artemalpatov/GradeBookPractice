@@ -2,17 +2,17 @@ using GradeBook.Domain;
 
 namespace GradeBook.App;
 
-public partial class LoginForm : Form
+public class LoginForm : Form
 {
-    private readonly IUserRepository _users;
+    private readonly AuthService _auth;
     private readonly TextBox _email = new() { Width = 220 };
     private readonly TextBox _password = new() { Width = 220, UseSystemPasswordChar = true };
 
     public User? LoggedIn { get; private set; }
 
-    public LoginForm(IUserRepository users)
+    public LoginForm(AuthService auth)
     {
-        _users = users;
+        _auth = auth;
         Text = "Login";
         ClientSize = new Size(320, 150);
         StartPosition = FormStartPosition.CenterScreen;
@@ -34,14 +34,21 @@ public partial class LoginForm : Form
 
     private async Task SignInAsync()
     {
-        var user = await _users.GetByEmailAsync(_email.Text);
-        if (user is null || !PasswordHasher.Verify(_password.Text, user.PasswordHash))
+        try
         {
-            MessageBox.Show(this, "Invalid email or password.", "Login");
-            return;
+            var user = await _auth.LoginAsync(_email.Text, _password.Text);
+            if (user is null)
+            {
+                MessageBox.Show(this, "Invalid email or password.", "Login");
+                return;
+            }
+            SessionManager.Save(user.Email);
+            LoggedIn = user;
+            DialogResult = DialogResult.OK;
         }
-        SessionManager.Save(user.Email);
-        LoggedIn = user;
-        DialogResult = DialogResult.OK;
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Login failed: " + (ex.InnerException?.Message ?? ex.Message), "Login");
+        }
     }
 }

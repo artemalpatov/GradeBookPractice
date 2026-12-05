@@ -1,5 +1,3 @@
-using static GradeBook.Domain.Grade;
-
 namespace GradeBook.Domain;
 
 public interface IUserRepository
