@@ -1,5 +1,6 @@
 ﻿namespace GradeBook.Domain;
 
+// AuthService is responsible for authenticating users and restoring their sessions.
 public class AuthService
 {
     private readonly IUserRepository _users;

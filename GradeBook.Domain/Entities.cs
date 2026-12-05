@@ -13,6 +13,7 @@ public abstract class User
 
     public Guid Id { get; set; } = Guid.NewGuid();
 
+    // Full name must be 3-60 characters
     public string FullName
     {
         get => _fullName;
@@ -23,7 +24,7 @@ public abstract class User
             _fullName = v;
         }
     }
-
+    // Email must be a valid email format
     public string Email
     {
         get => _email;
@@ -71,6 +72,8 @@ public class Student : User
     public override bool CanSeeAssignment(TeachingAssignment a) => ClassId != null && a.ClassId == ClassId;
 }
 
+
+// Base class for subjects and classes
 public abstract class NamedEntity
 {
     private string _name = "";
@@ -103,6 +106,7 @@ public class Grade
     public Guid SubjectId { get; set; }
     public Guid TeacherId { get; set; }
 
+    // Grade value must be between 1 and 10
     public int Value
     {
         get => _value;
@@ -135,14 +139,15 @@ public class Grade
     public Student? Student { get; set; }
     public Subject? Subject { get; set; }
 }
-    public class TeachingAssignment
-    {
-        public Guid Id { get; set; } = Guid.NewGuid();
-        public Guid TeacherId { get; set; }
-        public Guid SubjectId { get; set; }
-        public Guid ClassId { get; set; }
-        public Teacher? Teacher { get; set; }
-        public Subject? Subject { get; set; }
-        public SchoolClass? Class { get; set; }
-    }
+
+public class TeachingAssignment
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TeacherId { get; set; }
+    public Guid SubjectId { get; set; }
+    public Guid ClassId { get; set; }
+    public Teacher? Teacher { get; set; }
+    public Subject? Subject { get; set; }
+    public SchoolClass? Class { get; set; }
+}
 

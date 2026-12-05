@@ -44,7 +44,5 @@ public class NameInputForm : Form
         AcceptButton = ok;
         CancelButton = cancel;
     }
-
-
 }
 

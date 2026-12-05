@@ -4,6 +4,7 @@ using System.Text;
 
 namespace GradeBook.Domain
 {
+    // Custom exception for business rule
     public class BusinessRuleException : Exception
     {
         public BusinessRuleException(string message) : base(message) { }
@@ -11,7 +12,7 @@ namespace GradeBook.Domain
 
     public class GradeService
     {
-        public const int LowGradeThreshold = 4;
+        public const int LowGradeThreshold = 4;  
 
         private readonly IGradeRepository _grades;
         private readonly IUserRepository _users;
@@ -26,6 +27,7 @@ namespace GradeBook.Domain
             _assignments = assignments;
         }
 
+        // Grades visible to the actor, optionally filtered by student name and/or subject ID
         public async Task<IReadOnlyList<Grade>> GetVisibleAsync(User actor, string? studentName, Guid? subjectId)
         {
             IEnumerable<Grade> grades = (await _grades.GetAllAsync()).Where(actor.CanSeeGrade);

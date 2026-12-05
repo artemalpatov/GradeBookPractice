@@ -104,6 +104,8 @@ public class MainForm : Form
         });
     }
 
+
+    // ---------- Helpers ----------
     private static DataGridView NewGrid() => new()
     {
         Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false,
